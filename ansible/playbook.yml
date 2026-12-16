@@ -1,0 +1,32 @@
+- name: Configurer le serveur web
+  hosts: web
+  gather_facts: false
+
+  tasks:
+    - name: Installer Python (nécessaire aux modules Ansible)
+      ansible.builtin.raw: test -e /usr/bin/python3 || (apt-get update && apt-get install -y python3 python3-apt)
+      register: python_install
+      changed_when: python_install.stdout | length > 0
+
+    - name: Installer nginx
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+        update_cache: true
+
+    - name: Écouter seulement en IPv4 (IPv6 souvent désactivé dans Docker/WSL)
+      ansible.builtin.lineinfile:
+        path: /etc/nginx/sites-available/default
+        regexp: 'listen \[::\]:80'
+        state: absent
+
+    - name: Copier la page d'accueil
+      ansible.builtin.copy:
+        src: files/index.html
+        dest: /var/www/html/index.html
+        mode: "0644"
+
+    - name: Démarrer nginx
+      ansible.builtin.command: nginx
+      args:
+        creates: /run/nginx.pid
